@@ -3,31 +3,119 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Household Debt Calculator</title>
+    <title>Household Debt Analogy Calculator</title>
     <style>
         body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
         input { margin: 10px; padding: 5px; width: 200px; }
         button { padding: 5px 10px; }
-        #result { font-size: 18px; color: red; }
+        #result { font-size: 18px; color: green; margin-top: 20px; }
+        #chartContainer { width: 400px; height: 300px; margin: 20px auto; }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <h2>Household Debt Analogy Calculator</h2>
-    <p>Enter your annual income to see the equivalent debt based on the federal ratio (776%):</p>
-    <input type="number" id="income" value="83730" placeholder="Enter your income">
+    <p>Enter your total household income and debt to compare with the federal government's debt-to-income ratio (776%):</p>
+    <input type="text" id="income" placeholder="Enter your income (e.g., 83730)" value="83730">
+    <input type="text" id="debt" placeholder="Enter your debt (e.g., 100000)" value="100000">
     <button onclick="calculate()">Calculate</button>
     <p id="result"></p>
+    <div id="chartContainer">
+        <canvas id="debtChart"></canvas>
+    </div>
 
     <script>
+        // Function to format number with commas
+        function formatNumber(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        // Function to parse formatted number (remove commas)
+        function parseFormattedNumber(str) {
+            return parseFloat(str.replace(/,/g, '')) || 0;
+        }
+
+        // Auto-format inputs on keyup
+        document.getElementById('income').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/,/g, '');
+            if (!isNaN(value)) {
+                e.target.value = formatNumber(value);
+            }
+        });
+
+        document.getElementById('debt').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/,/g, '');
+            if (!isNaN(value)) {
+                e.target.value = formatNumber(value);
+            }
+        });
+
         function calculate() {
-            const income = parseFloat(document.getElementById('income').value);
-            if (isNaN(income)) {
-                document.getElementById('result').innerHTML = 'Please enter a valid number.';
+            const incomeStr = document.getElementById('income').value;
+            const debtStr = document.getElementById('debt').value;
+            const income = parseFormattedNumber(incomeStr);
+            const debt = parseFormattedNumber(debtStr);
+
+            if (isNaN(income) || income <= 0 || isNaN(debt) || debt < 0) {
+                document.getElementById('result').innerHTML = 'Please enter valid positive numbers for income and non-negative for debt.';
+                document.getElementById('result').style.color = 'red';
+                clearChart();
                 return;
             }
-            const ratio = 7.76;  // 776%
-            const debt = income * ratio;
-            document.getElementById('result').innerHTML = `Equivalent Debt: $${debt.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0})}`;
+
+            const federalRatio = 7.76;  // 776%
+            const userRatio = debt / income;
+            const userPercentage = userRatio * 100;
+            const betterPercentage = (1 - (userRatio / federalRatio)) * 100;
+
+            let message = `You are ${betterPercentage.toFixed(2)}% better than the Government in terms of debt-to-income ratio.`;
+            if (betterPercentage < 0) {
+                message = `You are ${Math.abs(betterPercentage).toFixed(2)}% worse than the Government in terms of debt-to-income ratio.`;
+            }
+            document.getElementById('result').innerHTML = message;
+            document.getElementById('result').style.color = betterPercentage >= 0 ? 'green' : 'red';
+
+            // Create or update chart
+            renderChart(776, userPercentage.toFixed(2));
+        }
+
+        let chart;  // To hold chart instance
+
+        function renderChart(federalPct, userPct) {
+            const ctx = document.getElementById('debtChart').getContext('2d');
+            if (chart) {
+                chart.destroy();  // Destroy existing chart if any
+            }
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Federal Debt-to-Income', 'Your Debt-to-Income'],
+                    datasets: [{
+                        label: 'Percentage (%)',
+                        data: [federalPct, userPct],
+                        backgroundColor: ['darkred', 'blue']
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Debt-to-Income Ratio (%)'
+                            }
+                        }
+                    },
+                    responsive: true
+                }
+            });
+        }
+
+        function clearChart() {
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
         }
     </script>
 </body>
